@@ -127,6 +127,7 @@ router.patch("/projects/:projectId/meetings/:meetingId", async (req, res): Promi
     res.status(400).json({ error: "No fields to update" });
     return;
   }
+  updates.updated_at = new Date().toISOString();
 
   const { data, error } = await supabase
     .from("meetings")

@@ -23,6 +23,10 @@ CREATE TABLE IF NOT EXISTS meetings (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Bumped on every PATCH to the meeting (title/date/notes). Used to sort
+-- projects by their most recently active meeting.
+ALTER TABLE meetings ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 CREATE TABLE IF NOT EXISTS materials (
   id             SERIAL PRIMARY KEY,
   meeting_id     INTEGER NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,

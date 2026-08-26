@@ -19,15 +19,42 @@ import {
 const router: IRouter = Router();
 
 // GET /projects
+// Ordered by each project's most recent meeting activity (created or edited),
+// newest first — not by when the project itself was created. Projects with
+// no meetings yet sink to the bottom, ordered by their own creation date.
 router.get("/projects", async (req, res): Promise<void> => {
   const userId = req.userId!;
-  const { data, error } = await supabase
+  const { data: projects, error } = await supabase
     .from("projects")
     .select("*")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false });
+    .eq("user_id", userId);
   if (error) { res.status(500).json({ error: error.message }); return; }
-  res.json(ListProjectsResponse.parse(rowsToCamel(data ?? [])));
+
+  const projectList = projects ?? [];
+  const projectIds = projectList.map((p: { id: number }) => p.id);
+  const { data: meetingRows, error: meetingsErr } = projectIds.length
+    ? await supabase.from("meetings").select("project_id, updated_at").in("project_id", projectIds)
+    : { data: [] as { project_id: number; updated_at: string }[], error: null };
+  if (meetingsErr) {
+    logger.warn({ err: meetingsErr }, "Failed to fetch meeting activity for project sort — falling back to creation date");
+  }
+
+  const lastActivityByProject = new Map<number, string>();
+  for (const m of meetingRows ?? []) {
+    const current = lastActivityByProject.get(m.project_id);
+    if (!current || m.updated_at > current) lastActivityByProject.set(m.project_id, m.updated_at);
+  }
+
+  const sorted = [...projectList].sort((a: { id: number; created_at: string }, b: { id: number; created_at: string }) => {
+    const aActivity = lastActivityByProject.get(a.id);
+    const bActivity = lastActivityByProject.get(b.id);
+    if (aActivity && bActivity) return aActivity < bActivity ? 1 : -1;
+    if (aActivity) return -1;
+    if (bActivity) return 1;
+    return a.created_at < b.created_at ? 1 : -1;
+  });
+
+  res.json(ListProjectsResponse.parse(rowsToCamel(sorted)));
 });
 
 // POST /projects
