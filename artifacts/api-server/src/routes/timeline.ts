@@ -7,7 +7,7 @@ import { GetProjectTimelineResponse } from "@workspace/api-zod";
 const router: IRouter = Router();
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-const MODEL = "claude-sonnet-4-5";
+const MODEL = "claude-sonnet-5-5";
 
 const SYSTEM_PROMPT = `Eres un asistente que arma la línea de tiempo de un proyecto a partir de sus reuniones.
 
@@ -15,7 +15,8 @@ Para cada reunión (ya ordenadas cronológicamente), da:
 - "highlight": 1-2 frases con lo más relevante o novedoso de esa reunión.
 - "changeFromPrevious": SOLO si algo en esta reunión cambia, contradice, o actualiza explícitamente una decisión o dato de una reunión anterior — describe el cambio en 1 frase. Si no hay un cambio así, omite este campo por completo.
 
-Responde para TODAS las reuniones recibidas, usando su "meetingId" exacto.`;
+Responde para TODAS las reuniones recibidas, usando su "meetingId" exacto.
+Debes responder SIEMPRE llamando a la herramienta emit_timeline.`;
 
 const TIMELINE_TOOL: Anthropic.Tool = {
   name: "emit_timeline",
@@ -78,7 +79,9 @@ router.get("/projects/:projectId/timeline", async (req, res): Promise<void> => {
         { role: "user", content: `Proyecto: ${data.project.name}\n\n${meetingsText}` },
       ],
       tools: [TIMELINE_TOOL],
-      tool_choice: { type: "tool", name: "emit_timeline" },
+      // Sonnet 5.x rejects forced tool_choice ("tool"/"any"); "auto" plus the
+      // system-prompt instruction to always call emit_timeline is equivalent.
+      tool_choice: { type: "auto" },
     });
 
     const toolUse = response.content.find(

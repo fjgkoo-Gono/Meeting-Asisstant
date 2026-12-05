@@ -8,7 +8,7 @@ import { fetchMeetingContext } from "../lib/meeting-context";
 const router: IRouter = Router();
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-const MODEL = "claude-sonnet-4-5";
+const MODEL = "claude-sonnet-5-5";
 
 // ── System prompt ─────────────────────────────────────────────────────────────
 

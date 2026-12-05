@@ -22,7 +22,7 @@ import {
 const router: IRouter = Router();
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-const MODEL = "claude-sonnet-4-5";
+const MODEL = "claude-sonnet-5-5";
 
 type ResolveError = { ok: false; error: string; status: 404 };
 type ResolveSuccess = { ok: true };
@@ -147,7 +147,8 @@ Reglas:
 - Solo tareas realmente accionables (compromisos, pendientes, acciones a seguir). No incluyas temas de discusión general ni datos sin acción asociada.
 - "assignee" solo si la reunión menciona explícitamente quién es responsable (nombre de persona). Si no está claro, omite el campo.
 - Descripciones concisas, en español, una acción por tarea.
-- Si no hay tareas accionables claras, devuelve una lista vacía — no inventes.`;
+- Si no hay tareas accionables claras, devuelve una lista vacía — no inventes.
+- Debes responder SIEMPRE llamando a la herramienta emit_tasks, incluso si la lista es vacía.`;
 
 const EXTRACT_TOOL: Anthropic.Tool = {
   name: "emit_tasks",
@@ -203,7 +204,9 @@ router.post("/projects/:projectId/meetings/:meetingId/tasks/extract", async (req
       system: EXTRACT_SYSTEM_PROMPT,
       messages: [{ role: "user", content: userContent }],
       tools: [EXTRACT_TOOL],
-      tool_choice: { type: "tool", name: "emit_tasks" },
+      // Sonnet 5.x rejects forced tool_choice ("tool"/"any"); "auto" plus the
+      // system-prompt instruction to always call emit_tasks is equivalent.
+      tool_choice: { type: "auto" },
     });
 
     const toolUse = response.content.find(
